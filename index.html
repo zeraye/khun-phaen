@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Khun Phaen — Thai Sliding-Block Puzzle</title>
+  <meta
+    name="description"
+    content="Play the classic Thai sliding-block puzzle Khun Phaen Escapes to Freedom (Klotski / Huarong Dao) online with smooth touch/mouse dragging, optimal BFS hints, and auto-solver."
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233b1d12'/%3E%3Crect x='8' y='8' width='48' height='48' rx='10' fill='%23a62626' stroke='%23e8be6b' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%23e8be6b'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%238c1c1c'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-crest" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect x="2" y="2" width="32" height="32" rx="8" fill="url(#crestGrad)" stroke="#e8be6b" stroke-width="1.8" />
+            <path d="M18 8L21.5 14.5L28 18L21.5 21.5L18 28L14.5 21.5L8 18L14.5 14.5L18 8Z" fill="#f6d992" />
+            <circle cx="18" cy="18" r="3.4" fill="#8b1d1d" />
+            <defs>
+              <linearGradient id="crestGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#b82b2b" />
+                <stop offset="1" stop-color="#7c1818" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <h1>Khun Phaen</h1>
+          <p class="tagline">Escape to Freedom &middot; ขุนแผนหนีคุก</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-sound" class="icon-btn" type="button" title="Toggle wood sound effects" aria-label="Toggle sound effects" aria-pressed="true">
+          <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <button id="btn-story" class="pill-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <span>Legend &amp; Rules</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="board-column" aria-label="Puzzle board">
+        <div class="level-strip" id="level-strip" role="tablist" aria-label="Select puzzle level"></div>
+
+        <div class="stats-bar" aria-live="polite">
+          <div class="stat-card">
+            <span class="stat-label">Moves</span>
+            <strong class="stat-value" id="stat-moves">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Par</span>
+            <strong class="stat-value" id="stat-par">81</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Best</span>
+            <strong class="stat-value" id="stat-best">—</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Time</span>
+            <strong class="stat-value" id="stat-time">0:00</strong>
+          </div>
+        </div>
+
+        <div class="board-stage">
+          <div class="wood-frame" id="wood-frame">
+            <div class="frame-corner tl" aria-hidden="true"></div>
+            <div class="frame-corner tr" aria-hidden="true"></div>
+            <div class="frame-corner bl" aria-hidden="true"></div>
+            <div class="frame-corner br" aria-hidden="true"></div>
+
+            <div
+              class="board"
+              id="board"
+              role="application"
+              aria-label="Khun Phaen 4 by 5 sliding block puzzle board"
+              tabindex="0"
+            >
+              <div class="board-grid" id="board-grid" aria-hidden="true"></div>
+              <div class="board-hints" id="board-hints" aria-hidden="true"></div>
+              <div class="board-pieces" id="board-pieces"></div>
+            </div>
+
+            <div class="exit-gate" id="exit-gate" aria-hidden="true">
+              <div class="exit-slot">
+                <span class="exit-label">EXIT GATE</span>
+                <svg class="exit-chevron" viewBox="0 0 24 14" fill="none">
+                  <path d="M4 3L12 10L20 3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="status-banner" id="status-banner" aria-live="polite">
+          Slide the wooden blocks to guide <strong>Khun Phaen</strong> out through the bottom gate.
+        </div>
+
+        <div class="controls-bar">
+          <button id="btn-undo" class="ctrl-btn" type="button" disabled title="Undo last move (Z)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 14 4 9 9 4"></polyline>
+              <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+            </svg>
+            <span>Undo</span>
+          </button>
+
+          <button id="btn-reset" class="ctrl-btn" type="button" title="Restart level (R)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span>Reset</span>
+          </button>
+
+          <button id="btn-hint" class="ctrl-btn ctrl-accent" type="button" title="Show optimal next move (H)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18h6"></path>
+              <path d="M10 22h4"></path>
+              <path d="M12 2a7 7 0 0 0-4 12.74V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-1.26A7 7 0 0 0 12 2z"></path>
+            </svg>
+            <span>Hint</span>
+          </button>
+
+          <button id="btn-solve" class="ctrl-btn ctrl-gold" type="button" title="Watch optimal solution from current board">
+            <svg class="icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <svg class="icon-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="1.5"></rect>
+            </svg>
+            <span id="btn-solve-label">Auto-Solve</span>
+          </button>
+        </div>
+      </section>
+
+      <aside class="info-column" aria-label="Puzzle guide and details">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="difficulty-badge" id="level-difficulty">Classic</span>
+            <h2 id="level-title">Khun Phaen Classic</h2>
+          </div>
+          <p class="panel-subtitle" id="level-subtitle">
+            The legendary 81-move Thai prison escape
+          </p>
+
+          <div class="divider"></div>
+
+          <h3 class="section-heading">How to Play</h3>
+          <ul class="tips-list">
+            <li><strong>Drag</strong> any wooden block smoothly along open corridors—even 2 cells or around corners in one move.</li>
+            <li><strong>Click or tap</strong> a block to nudge it into an adjacent empty space, or select a block and tap a highlighted target cell.</li>
+            <li><strong>Keyboard:</strong> click a block and use <kbd>&larr;</kbd> <kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>&rarr;</kbd> (or <kbd>WASD</kbd>). Press <kbd>Z</kbd> to undo, <kbd>H</kbd> for a hint, <kbd>R</kbd> to reset.</li>
+          </ul>
+
+          <div class="divider"></div>
+
+          <div class="solver-box">
+            <div class="solver-box-header">
+              <h3 class="section-heading">Optimal Solver</h3>
+              <label class="speed-toggle" title="Auto-solve animation speed">
+                <span>Speed</span>
+                <select id="solve-speed" aria-label="Auto-solve speed">
+                  <option value="320">1&times;</option>
+                  <option value="160" selected>2&times;</option>
+                  <option value="75">4&times;</option>
+                </select>
+              </label>
+            </div>
+            <p class="solver-desc">
+              Stuck? A built-in Breadth-First Search solver calculates the guaranteed shortest escape path from <em>any</em> board position in milliseconds.
+            </p>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Legend & Rules Modal -->
+  <div class="modal-backdrop" id="story-modal" hidden role="dialog" aria-modal="true" aria-labelledby="story-title">
+    <div class="modal-card">
+      <button class="modal-close" type="button" data-close-modal aria-label="Close modal">&times;</button>
+      <p class="modal-kicker">Thai Folk Classic</p>
+      <h2 id="story-title">The Legend of Khun Phaen</h2>
+      <p>
+        Named after the clever warrior-hero of the Thai epic <em>Khun Chang Khun Phaen</em>, this mechanical puzzle depicts Khun Phaen locked inside a prison cell surrounded by guards.
+      </p>
+      <p>
+        Belonging to the same celebrated family as <strong>Klotski</strong> and China's <strong>Huarong Dao</strong>, the puzzle challenges you to maneuver the nine guard blocks without ever lifting or rotating a piece so the large 2&times;2 Khun Phaen block can slip out through the bottom center exit.
+      </p>
+      <h3>Move Counting</h3>
+      <p>
+        In the classic tradition, sliding a single piece consecutively—including two cells in a straight line or around an L-shaped corner—counts as <strong>one move</strong>. In the original Khun Phaen Classic layout, the shortest possible escape is exactly <strong>81 moves</strong>.
+      </p>
+      <div class="modal-actions">
+        <button class="ctrl-btn ctrl-gold" type="button" data-close-modal>Back to Puzzle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div class="modal-backdrop" id="victory-modal" hidden role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <div class="modal-card victory-card">
+      <button class="modal-close" type="button" data-close-modal aria-label="Close modal">&times;</button>
+      <div class="victory-stars" id="victory-stars" aria-label="Star rating"></div>
+      <p class="modal-kicker" id="victory-kicker">Freedom Achieved</p>
+      <h2 id="victory-title">Khun Phaen Escaped!</h2>
+      <p class="victory-message" id="victory-message"></p>
+
+      <div class="victory-metrics">
+        <div class="v-metric">
+          <span>Moves</span>
+          <strong id="v-moves">0</strong>
+        </div>
+        <div class="v-metric">
+          <span>Optimal Par</span>
+          <strong id="v-par">81</strong>
+        </div>
+        <div class="v-metric">
+          <span>Time</span>
+          <strong id="v-time">0:00</strong>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-victory-replay" class="ctrl-btn" type="button">Play Again</button>
+        <button id="btn-victory-next" class="ctrl-btn ctrl-gold" type="button">Next Puzzle</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
